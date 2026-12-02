@@ -1,0 +1,28 @@
+name: Application checks
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Start native MongoDB
+        run: |
+          archive=mongodb-linux-x86_64-ubuntu2404-8.0.18.tgz
+          url=https://fastdl.mongodb.org/linux/$archive
+          curl --fail --silent --show-error --location "$url" -o "$RUNNER_TEMP/$archive"
+          curl --fail --silent --show-error --location "$url.sha256" -o "$RUNNER_TEMP/$archive.sha256"
+          cd "$RUNNER_TEMP"
+          checksum="$(cut -d ' ' -f 1 "$archive.sha256")"
+          printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check
+          tar -xzf "$archive"
+          mkdir -p mongo-data
+          "./${archive%.tgz}/bin/mongod" --bind_ip 127.0.0.1 --dbpath "$RUNNER_TEMP/mongo-data" --logpath "$RUNNER_TEMP/mongod.log" --fork
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/lnew_integration
