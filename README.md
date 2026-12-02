@@ -17,7 +17,7 @@ Set `SMTP_URL` and `RESET_FROM` to test actual reset email delivery. For private
 - `npm run build` builds the production frontend.
 - `npm test` runs HTTP security checks.
 - `TEST_MONGODB_URI=mongodb://127.0.0.1:27017/lnew_integration npm test` also checks account registration, refresh rotation, authorization, complaint ownership, concurrent booking, assignment, notifications and feedback. Use a dedicated test database. Integration tests write uniquely named fixture records and leave them in that database for inspection.
-- GitHub Actions installs native MongoDB from the official download and runs the build and integration tests.
+- GitHub Actions installs native MongoDB from the official download and runs the build, API suite and Chromium booking and assignment smoke test. To run the browser test locally, start the app against a dedicated test database, seed an admin, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `CHROME_BIN`, and run `npm run test:browser`.
 
 ## Deployment
 

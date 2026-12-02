@@ -26,3 +26,18 @@ jobs:
       - run: npm test
         env:
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/lnew_integration
+      - name: Exercise browser booking and assignment
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/lnew_browser
+          APP_ORIGIN: http://localhost:3000
+          ADMIN_EMAIL: browser-admin@example.test
+        run: |
+          export ADMIN_PASSWORD="$(node -e "console.log(require('node:crypto').randomBytes(24).toString('hex'))")"
+          export JWT_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))")"
+          export CHROME_BIN="$(command -v google-chrome)"
+          npm run seed -- --admin
+          npm run api > "$RUNNER_TEMP/lnew-api.log" 2>&1 &
+          npm run dev > "$RUNNER_TEMP/lnew-vite.log" 2>&1 &
+          trap 'kill $(jobs -pr) 2>/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://localhost:3000/api/health
+          npm run test:browser
