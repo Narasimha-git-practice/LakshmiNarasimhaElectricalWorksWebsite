@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, createContext, useContext } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CircleAlert, Inbox, Zap } from 'lucide-react'
+import { ArrowRight, CircleAlert, Inbox } from 'lucide-react'
 import { api, errorText } from './api'
 export const Session = createContext(null)
 export const Toast = createContext(null)
@@ -31,7 +31,7 @@ export function useQuery(path, interval = 0) {
   return { ...state, reload }
 }
 export function Brand() {
-  return <Link className="brand" to="/" aria-label="Lakshmi Narasimha Electrical Works home"><span className="brand-mark"><Zap size={25} fill="currentColor" /></span><span>Lakshmi Narasimha<small>ELECTRICAL WORKS</small></span></Link>
+  return <Link className="brand" to="/" aria-label="Lakshmi Narasimha Electrical Works home"><span className="brand-mark"><img src="/brand-mark.png" width="42" height="42" alt="" /></span><span>Lakshmi Narasimha<small>ELECTRICAL WORKS</small></span></Link>
 }
 export function Action({ to, children, kind = '', ...props }) {
   const className = `button ${kind}`

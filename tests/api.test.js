@@ -6,9 +6,14 @@ import { createApp } from '../server/app.js'
 import { database } from '../server/config/database.js'
 import { User, Service } from '../server/models/index.js'
 import bcrypt from 'bcrypt'
+import sharp from 'sharp'
 const uri = process.env.TEST_MONGODB_URI
 const origin = 'http://localhost:3000'
-const cfg = { origin, secret: randomBytes(32).toString('hex'), production: false, proxy: 0 }
+const resetLinks = new Map()
+const cfg = {
+  origin, secret: randomBytes(32).toString('hex'), production: false, proxy: 0,
+  sendReset: async (email, token) => resetLinks.set(email, token),
+}
 let server, base
 before(async () => {
   if (uri) await database(uri + (uri.includes('?') ? '&' : '?') + 'appName=lnew-test-' + randomUUID())
@@ -90,6 +95,32 @@ test('registration, rotation, ownership, idempotent booking and manual service l
   assert.equal((await admin.request(complaint, 'PATCH', { status: 'Completed', completionRemarks: 'Resolved' })).status, 204)
   assert.equal((await first.request(complaint + '/review', 'POST', { rating: 5, text: 'Integration fixture', publishConsent: true })).status, 201)
   assert.equal((await first.request(complaint + '/review', 'POST', { rating: 5 })).status, 409)
+  const image = await sharp({ create: { width: 20, height: 20, channels: 3, background: 'white' } }).png().toBuffer()
+  function attachment(bytes) {
+    const form = new FormData()
+    form.set('payload', JSON.stringify({ description: 'Attachment test' }))
+    form.append('images', new Blob([bytes], { type: 'image/png' }), 'test.png')
+    return form
+  }
+  const badImage = await first.request('/complaints', 'POST', attachment('not really an image'), { 'Idempotency-Key': randomUUID() })
+  assert.equal(badImage.status, 400)
+  const withImage = await first.request('/complaints', 'POST', attachment(image), { 'Idempotency-Key': randomUUID() })
+  assert.equal(withImage.status, 201)
+  const imagePath = '/complaints/' + withImage.data._id + '/images/0'
+  assert.equal((await first.request(imagePath)).status, 200)
+  assert.equal((await second.request(imagePath)).status, 404)
+
+  const email = register('first').email
+  assert.equal((await first.request('/auth/forgot', 'POST', { email })).status, 200)
+  const reset = { token: resetLinks.get(email), password: 'new strong test password' }
+  assert.match(reset.token, /^[a-f0-9]{64}$/)
+  const resetClient = client()
+  assert.equal((await resetClient.request('/auth/reset', 'POST', reset)).status, 204)
+  assert.equal((await resetClient.request('/auth/reset', 'POST', reset)).status, 400)
+  assert.equal((await first.request('/auth/me')).status, 401)
+  assert.equal((await first.request('/auth/refresh', 'POST')).status, 401)
+  assert.equal((await first.request('/auth/login', 'POST', { email, password })).status, 401)
+  assert.equal((await first.request('/auth/login', 'POST', { email, password: reset.password })).status, 200)
   assert.equal((await first.request('/auth/logout', 'POST')).status, 204)
   assert.equal((await first.request('/auth/me')).status, 401)
 })

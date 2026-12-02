@@ -25,6 +25,6 @@ Run `npm ci`, then `npm run build`. Deploy `client/dist`, `server`, production d
 
 The included rate limiter uses process memory. Configure shared upstream rate limits before horizontally scaling. Use a dedicated database identity with access to the application database and its indexes. Set up provider monitoring for the web app, SMTP and the database.
 
-Add verified phone, email, shop location and hours in **Admin → Business Settings**. The electrical services catalog can be edited there under **Services**. Only submitted written feedback with customer consent can be published. Review the starter privacy and terms copy against actual operating policies before launch. The hero image is illustrative. The header uses an amber lightning mark as a placeholder for the original logo file.
+Add verified phone, email, shop location and hours in **Admin → Business Settings**. The electrical services catalog can be edited there under **Services**. Only submitted written feedback with customer consent can be published. Review the starter privacy and terms copy against actual operating policies before launch. The hero image is illustrative. The header uses a redrawn bulb and plug mark based on the supplied logo image. Replace the compact artwork with the original production asset when it is available as a file.
 
 See [API.md](API.md) for routes and request shapes.

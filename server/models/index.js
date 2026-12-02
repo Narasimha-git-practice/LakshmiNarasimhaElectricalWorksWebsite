@@ -27,17 +27,17 @@ export const Complaint = create('Complaint', {
   contact: { name: String, mobile: String }, address: { line: String, city: String, postalCode: String },
   description: String, technician: ref('Technician'), priority: { type: String, enum: priorities, default: 'Normal' },
   status: { type: String, enum: statuses, default: 'Pending' }, completionRemarks: String,
-  history: [{ status: String, label: String, at: { type: Date, default: Date.now } }],
+  history: [{ status: String, label: String, notifyPending: Boolean, at: { type: Date, default: Date.now } }],
   internalNotes: [{ text: String, at: { type: Date, default: Date.now } }],
   images: [{ type: Buffer, select: false }],
   idempotencyKey: String, requestHash: String,
-}, [[{ customer: 1, idempotencyKey: 1 }, { unique: true }], [{ customer: 1, createdAt: -1 }], [{ status: 1, createdAt: -1 }], [{ technician: 1, status: 1 }]])
+}, [[{ customer: 1, idempotencyKey: 1 }, { unique: true }], [{ customer: 1, createdAt: -1 }], [{ status: 1, createdAt: -1 }], [{ technician: 1, status: 1 }], [{ customer: 1, 'history.notifyPending': 1 }]])
 export const Review = create('Review', {
   complaint: { ...ref('Complaint'), unique: true }, customer: ref('User'), rating: Number, text: String,
   publishConsent: Boolean, published: { type: Boolean, default: false },
 })
 export const Notification = create('Notification', {
-  customer: ref('User'), complaint: ref('Complaint'), message: String, read: { type: Boolean, default: false },
+  customer: ref('User'), complaint: ref('Complaint'), eventId: { type: Schema.Types.ObjectId, unique: true, sparse: true }, message: String, read: { type: Boolean, default: false },
 }, [[{ customer: 1, createdAt: -1 }]])
 export const RefreshToken = create('RefreshToken', {
   user: { ...ref('User'), index: true }, hash: { type: String, unique: true },

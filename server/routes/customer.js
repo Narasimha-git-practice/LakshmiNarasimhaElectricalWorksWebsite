@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { Address, Notification } from '../models/index.js'
+import { deliverCustomerEvents } from '../services/notifications.js'
 import { publicUser } from '../services/accounts.js'
 import { protect } from '../middleware/security.js'
 import { fail, id, paginate } from '../utils/http.js'
@@ -44,7 +45,10 @@ export function customerRoutes(cfg) {
     await req.user.constructor.updateOne({ _id: req.user.id, defaultAddress: item.id }, { $unset: { defaultAddress: 1 } })
     res.sendStatus(204)
   })
-  router.get('/notifications', async (req, res) => res.json(await paginate(Notification, { customer: req.user.id }, req.query)))
+  router.get('/notifications', async (req, res) => {
+    await deliverCustomerEvents(req.user.id)
+    res.json(await paginate(Notification, { customer: req.user.id }, req.query, cursor => cursor.select('-eventId')))
+  })
   router.post('/notifications/read', async (req, res) => {
     await Notification.updateMany({ customer: req.user.id, read: false }, { read: true })
     res.sendStatus(204)

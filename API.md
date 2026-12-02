@@ -21,7 +21,7 @@ Base path `/api`. Requests and responses use JSON unless shown otherwise. Browse
 | DELETE /customer/addresses/:id | Customer | Remove saved address |
 | GET /customer/notifications | Customer | Paginated notifications |
 | POST /customer/notifications/read | Customer | Mark notifications as read |
-| GET /complaints | Session | Customer’s own requests or admin list. Admin filters `status, from, to, customer, technician, q` |
+| GET /complaints | Session | Customer’s own requests or admin list. Admin filters `status, from, to, customer, technician, technicianName, q` |
 | POST /complaints | Customer | Create or replay a booking |
 | GET /complaints/:id | Session | Request, timeline, technician and feedback if eligible |
 | GET /complaints/:id/images/:index | Session | Authorized JPEG attachment |

@@ -1,9 +1,10 @@
-import { Address, Complaint, Notification, Review, Service, Technician, User, statuses } from '../models/index.js'
+import { Address, Complaint, Review, Service, Technician, User, statuses } from '../models/index.js'
 import { fail, hash, id, paginate, token } from '../utils/http.js'
 import { booking, customerCanCancel, normalizeImages, transitions, update } from '../services/complaints.js'
+import { deliverComplaintEvents } from '../services/notifications.js'
 import { z } from 'zod'
 import { text } from '../validators/index.js'
-const privateFields = '-images -requestHash -idempotencyKey'
+const privateFields = '-images -requestHash -idempotencyKey -history.notifyPending'
 const decorate = (cursor, admin) => {
   cursor.select(`${privateFields} ${admin ? '' : '-internalNotes'}`).populate('technician', 'name mobile specialization')
   if (admin) cursor.populate('customer', 'name email mobile')
@@ -47,9 +48,13 @@ export async function createComplaint(req, res) {
     send(record, true)
   }
 }
+function literalSearch(value) {
+  const escaped = value.trim().slice(0, 100).replace(/[.*+?^$${}()|[\]\\]/g, '\\$&')
+  return new RegExp(escaped, 'i')
+}
 export async function listComplaints(req, res) {
   const admin = req.user.role === 'admin'
-  const { status, technician, customer, from, to, q } = req.query
+  const { status, technician, customer, from, to, q, technicianName } = req.query
   const filter = admin ? {} : { customer: req.user.id }
   if (statuses.includes(status)) filter.status = status
   if (admin && technician) filter.technician = id(technician)
@@ -64,10 +69,15 @@ export async function listComplaints(req, res) {
       filter.createdAt[operator] = date
     }
   }
+  if (admin && typeof technicianName === 'string' && technicianName.trim()) {
+    const tech = await Technician.find({ name: literalSearch(technicianName) }).select('_id')
+    const matches = tech.map(item => item._id)
+    filter.technician = filter.technician ? { $eq: filter.technician, $in: matches } : { $in: matches }
+  }
   if (admin && typeof q === 'string' && q.trim()) {
-    const search = q.trim().slice(0, 100).replace(/[.*+?^$${}()|[\]\\]/g, '\\$&')
-    const customers = await User.find({ role: 'customer', $or: [{ name: new RegExp(search, 'i') }, { email: new RegExp(search, 'i') }] }).select('_id').limit(100)
-    filter.$or = [{ reference: new RegExp(search, 'i') }, { 'contact.name': new RegExp(search, 'i') }, { customer: { $in: customers.map(item => item._id) } }]
+    const search = literalSearch(q)
+    const customers = await User.find({ role: 'customer', $or: [{ name: search }, { email: search }] }).select('_id').limit(100)
+    filter.$or = [{ reference: search }, { 'contact.name': search }, { customer: { $in: customers.map(item => item._id) } }]
   }
   res.json(await paginate(Complaint, filter, req.query, cursor => decorate(cursor, admin)))
 }
@@ -121,7 +131,7 @@ export async function manage(req, res) {
     record.status = data.status
     message = message ? `${message} · ${record.status}` : `Status updated to ${record.status}`
   }
-  if (message) record.history.push({ status: record.status, label: message })
+  if (message) record.history.push({ status: record.status, label: message, notifyPending: true })
   if (data.priority) record.priority = data.priority
   if (data.note) record.internalNotes.push({ text: data.note })
   if (data.completionRemarks) {
@@ -129,7 +139,7 @@ export async function manage(req, res) {
     record.completionRemarks = data.completionRemarks
   }
   await record.save()
-  if (message) await Notification.create({ customer: record.customer, complaint: record.id, message: `${record.reference} · ${message}` })
+  if (message) await deliverComplaintEvents(record).catch(() => console.error('Complaint notification delivery deferred'))
   res.sendStatus(204)
 }
 export async function review(req, res) {

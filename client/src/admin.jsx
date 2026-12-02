@@ -19,7 +19,7 @@ export function AdminComplaints() {
     setPage(1)
     setFilters(Object.fromEntries(new FormData(event.currentTarget)))
   }}><div className="form-grid"><Field label="Reference or customer name/email" name="q" maxLength={100} /><Field label="Status"><select name="status"><option value="">All statuses</option>{statuses.map(value => <option key={value}>{value}</option>)}</select></Field>
-    <Field label="Customer record ID" name="customer" pattern="[a-fA-F0-9]{24}" /><Field label="Technician record ID" name="technician" pattern="[a-fA-F0-9]{24}" /><Field label="From" name="from" type="date" /><Field label="To" name="to" type="date" /></div><div className="form-actions"><Action>Apply filters</Action><Action kind="secondary" type="reset" onClick={() => { setPage(1); setFilters({}) }}>Clear filters</Action></div></form></Panel><Panel title="Service requests"><ReadState query={query}>{data => <><RequestTable entries={data.items} admin /><Pages data={data} page={page} setPage={setPage} /></>}</ReadState></Panel></>
+    <Field label="Customer record ID" name="customer" pattern="[a-fA-F0-9]{24}" /><Field label="Technician name" name="technicianName" maxLength={100} /><Field label="From" name="from" type="date" /><Field label="To" name="to" type="date" /></div><div className="form-actions"><Action>Apply filters</Action><Action kind="secondary" type="reset" onClick={() => { setPage(1); setFilters({}) }}>Clear filters</Action></div></form></Panel><Panel title="Service requests"><ReadState query={query}>{data => <><RequestTable entries={data.items} admin /><Pages data={data} page={page} setPage={setPage} /></>}</ReadState></Panel></>
 }
 export function EditComplaint({ item, reload }) {
   const [page, setPage] = useState(1)

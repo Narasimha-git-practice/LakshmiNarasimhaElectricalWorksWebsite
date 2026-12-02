@@ -11,7 +11,7 @@ import { email, mobile, password, text } from '../validators/index.js'
 const fakePassword = bcrypt.hashSync('unusable-placeholder-password', 12)
 export function authRoutes(cfg) {
   const router = Router()
-  const deliver = resetSender(cfg)
+  const deliver = cfg.sendReset || resetSender(cfg)
   const limited = rateLimit({ windowMs: 15 * 60000, limit: 30, message: { message: 'Too many attempts. Try again later.' } })
   router.post('/register', limited, async (req, res) => {
     const data = z.object({ name: text(100), email, mobile, password }).parse(req.body)
