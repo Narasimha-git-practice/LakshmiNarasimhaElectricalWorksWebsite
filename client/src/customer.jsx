@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, Bell, CalendarPlus, ClipboardList, MapPin, Zap } from 'lucide-react'
-import { api } from './api'
+import { api, setTabSession } from './api'
 import { Action, Arrow, Empty, Field, Pages, Panel, ReadState, SaveError, Status, useQuery, useSave, useSession } from './ui'
 export const statuses = ['Pending', 'Assigned', 'In Progress', 'Completed', 'Cancelled']
 export const date = value => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -92,6 +92,21 @@ export function Booking({ complaint = false }) {
         </form>}
     </Panel>}</ReadState>}</ReadState></>
 }
+function AttachmentThumb({ id, index }) {
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    let url = ''
+    let live = true
+    api.get(`/complaints/${id}/images/${index}`, { responseType: 'blob' }).then(({ data }) => {
+      if (!live) return
+      url = URL.createObjectURL(data)
+      setSrc(url)
+    }).catch(() => {})
+    return () => { live = false; if (url) URL.revokeObjectURL(url) }
+  }, [id, index])
+  if (!src) return null
+  return <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={`Request attachment ${index + 1}`} /></a>
+}
 export function Tracking({ admin = false, edit, booked = false }) {
   const { id } = useParams()
   const query = useQuery('/complaints/' + id, 20000)
@@ -112,7 +127,7 @@ export function Tracking({ admin = false, edit, booked = false }) {
       {item.description && <><dt>Description</dt><dd>{item.description}</dd></>}
       <dt>Technician</dt><dd>{item.technician ? <>{item.technician.name} · <a href={'tel:' + item.technician.mobile}>{item.technician.mobile}</a><br />{item.technician.specialization}</> : 'Awaiting assignment'}</dd>
       {item.completionRemarks && <><dt>Completion remarks</dt><dd>{item.completionRemarks}</dd></>}</dl>
-      <div className="attachments">{Array.from({ length: item.imageCount }, (_, index) => <a key={index} href={`/api/complaints/${id}/images/${index}`} target="_blank" rel="noreferrer"><img src={`/api/complaints/${id}/images/${index}`} alt={`Request attachment ${index + 1}`} /></a>)}</div></Panel>
+      <div className="attachments">{Array.from({ length: item.imageCount }, (_, index) => <AttachmentThumb key={index} id={id} index={index} />)}</div></Panel>
       <Panel title="Service timeline"><ol className="timeline">{item.history.map(entry => <li key={entry._id}><strong>{entry.label}</strong><small>{date(entry.at)}</small></li>)}</ol></Panel></div>
     {admin && edit(item, query.reload)}
     {!admin && ['Pending', 'Assigned'].includes(item.status) && <Panel title="Cancel request"><SaveError save={save} />{confirm ? <><p>Cancel this service request?</p><div className="form-actions"><Action kind="danger" onClick={cancel} disabled={save.busy}>Confirm cancellation</Action><Action kind="secondary" onClick={() => setConfirm(false)}>Keep request</Action></div></> : <Action kind="secondary" onClick={() => setConfirm(true)}>Cancel request</Action>}</Panel>}
@@ -128,7 +143,7 @@ export function Profile() {
     event.preventDefault()
     const data = Object.fromEntries(new FormData(event.currentTarget))
     const result = await save.run(() => api.patch('/customer/profile', data), 'Profile updated.')
-    if (result) setUser(result.data)
+    if (result) { setTabSession(result.data, { preserveIdle: true }); setUser(result.data) }
   }
   async function addressAction(operation, message) {
     if (await save.run(operation, message)) { setEditing(null); query.reload() }

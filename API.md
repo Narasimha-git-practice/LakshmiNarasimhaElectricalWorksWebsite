@@ -1,12 +1,13 @@
 # REST API
 
-Base path `/api`. Requests and responses use JSON unless shown otherwise. Browser mutations require the configured `Origin` and `X-Requested-With: LNEW`. Send cookies on authenticated requests. Validation errors return `{ "message": "…" }`. Lists with pagination return `{ items, total, page, limit }` and accept `page` and `limit` (maximum 50).
+Base path `/api`. Requests and responses use JSON unless shown otherwise. Browser mutations require the configured `Origin` and `X-Requested-With: LNEW`. Send cookies on authenticated requests, or send `X-Tab-Session: 1` with `Authorization: Bearer <accessToken>` for isolated per-tab browser sessions (15-minute access token, 12-hour per-tab refresh lifetime). Validation errors return `{ "message": "…" }`. Lists with pagination return `{ items, total, page, limit }` and accept `page` and `limit` (maximum 50).
 
 | Method and path | Access | Purpose and payload |
 | --- | --- | --- |
 | GET /health | Public | Database readiness |
 | GET /public | Public | Active service catalog, active equipment catalog, business details and published feedback |
 | GET /products/:id/image | Public | Equipment JPEG attachment when uploaded via admin |
+| GET /services/:id/image | Public | Service JPEG attachment when uploaded via admin |
 | POST /auth/register | Public | `name, email, mobile, password` |
 | POST /auth/login | Public | `email, password` |
 | POST /auth/refresh | Refresh cookie | Rotate the current refresh token |
@@ -36,8 +37,9 @@ Base path `/api`. Requests and responses use JSON unless shown otherwise. Browse
 | GET /admin/customers | Admin | Customer directory |
 | PATCH /admin/customers/:id | Admin | `name, mobile, active` |
 | GET /admin/services | Admin | Service catalog |
-| POST /admin/services | Admin | `name, description, active` |
-| PATCH /admin/services/:id | Admin | Update service fields |
+| POST /admin/services | Admin | JSON or multipart `payload` + `image` (`name, category, price, description, active`) |
+| PATCH /admin/services/:id | Admin | Update service fields and optional `image` or `removeImage` |
+| DELETE /admin/services/:id | Admin | Remove service item (`general` cannot be removed) |
 | GET /admin/products | Admin | Equipment sales catalog |
 | POST /admin/products | Admin | JSON or multipart `payload` + `image` (`name, category, brand, price, description, inStock, active`) |
 | PATCH /admin/products/:id | Admin | Update equipment fields and optional `image` or `removeImage` |

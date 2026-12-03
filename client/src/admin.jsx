@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { ClipboardList, HardHat, ShoppingBag, Users } from 'lucide-react'
+import { ClipboardList, HardHat, ShoppingBag, Users, Wrench } from 'lucide-react'
 import { api } from './api'
 import { Action, Empty, Field, Pages, Panel, ReadState, SaveError, Status, useQuery, useSave } from './ui'
 import { RequestTable, Title, statuses, date } from './customer'
-import { productImage } from './public'
+import { catalogImage } from './public'
 const nextStatus = { Pending: ['Cancelled'], Assigned: ['In Progress', 'Cancelled'], 'In Progress': ['Completed', 'Cancelled'], Completed: [], Cancelled: [] }
 export function AdminDashboard() {
   const stats = useQuery('/admin/summary', 30000)
@@ -46,7 +46,6 @@ export function EditComplaint({ item, reload }) {
 const sections = {
   technicians: { title: 'Technician directory', singular: 'technician', create: true },
   customers: { title: 'Customer management', singular: 'customer', create: false },
-  services: { title: 'Service categories', singular: 'service', create: true },
 }
 export function Directory({ section }) {
   const [page, setPage] = useState(1)
@@ -97,13 +96,15 @@ export function BusinessSettings() {
     <Field label="Homepage introduction"><textarea name="intro" maxLength={400} defaultValue={data.intro} /></Field><Field label="About the business"><textarea name="about" rows={5} maxLength={2500} defaultValue={data.about} /></Field><SaveError save={save} /><Action disabled={save.busy}>Save settings</Action></form>}</ReadState></Panel></>
 }
 const productCategories = ['Cooling', 'Kitchen Appliances', 'Water Heating', 'Power Backup', 'Home Care', 'Lighting & Wiring']
-export function ProductsAdmin() {
+const serviceCategories = ['General', 'Power Backup', 'Water Heating', 'Appliance Repair', 'Switchboards & Safety', 'Wiring & Lighting']
+function CatalogAdmin({ endpoint, imageKind, title, description, singular, categories, showBrand = false, showInStock = false, priceLabel, emptyTitle, protectedSlug }) {
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState(null)
   const [file, setFile] = useState(null)
   const [fileError, setFileError] = useState('')
-  const query = useQuery('/admin/products?page=' + page)
+  const query = useQuery(endpoint + '?page=' + page)
   const save = useSave()
+  const cap = singular[0].toUpperCase() + singular.slice(1)
   function startEdit(item) {
     setFile(null)
     setFileError('')
@@ -116,11 +117,11 @@ export function ProductsAdmin() {
     const input = {
       name: values.name,
       category: values.category,
-      brand: values.brand || '',
       price: Number(values.price || 0),
       description: values.description,
-      inStock: Boolean(values.inStock),
       active: Boolean(values.active),
+      ...(showBrand ? { brand: values.brand || '' } : {}),
+      ...(showInStock ? { inStock: Boolean(values.inStock) } : {}),
       ...(values.removeImage ? { removeImage: true } : {}),
     }
     let payload = input
@@ -129,7 +130,7 @@ export function ProductsAdmin() {
       payload.set('payload', JSON.stringify(input))
       payload.append('image', file)
     }
-    if (await save.run(() => editing._id ? api.patch('/admin/products/' + editing._id, payload) : api.post('/admin/products', payload), 'Equipment saved.')) {
+    if (await save.run(() => editing._id ? api.patch(endpoint + '/' + editing._id, payload) : api.post(endpoint, payload), `${cap} saved.`)) {
       setEditing(null)
       setFile(null)
       if (editing._id || page === 1) query.reload()
@@ -138,46 +139,53 @@ export function ProductsAdmin() {
   }
   async function remove(item) {
     if (!window.confirm(`Remove "${item.name}" from the website?`)) return
-    if (await save.run(() => api.delete('/admin/products/' + item._id), 'Equipment removed.')) query.reload()
+    if (await save.run(() => api.delete(endpoint + '/' + item._id), `${cap} removed.`)) query.reload()
   }
-  return <><Title title="Equipment & sales catalog" description="Add, edit, or remove electrical equipment displayed on the public Sales page."><Action onClick={() => startEdit({})}>Add equipment</Action></Title>
-    {editing && <Panel title={`${editing._id ? 'Edit' : 'Add'} equipment`}><form onSubmit={submit} key={editing._id || 'new'}>
+  return <><Title title={title} description={description}><Action onClick={() => startEdit({})}>Add {singular}</Action></Title>
+    {editing && <Panel title={`${editing._id ? 'Edit' : 'Add'} ${singular}`}><form onSubmit={submit} key={editing._id || 'new'}>
       <div className="form-grid">
-        <Field label="Equipment name" name="name" defaultValue={editing.name} required maxLength={100} />
-        <Field label="Category"><select name="category" defaultValue={editing.category || 'Cooling'}>{productCategories.map(cat => <option key={cat}>{cat}</option>)}</select></Field>
-        <Field label="Brands / variants (optional)" name="brand" defaultValue={editing.brand} maxLength={120} placeholder="e.g. Crompton / Havells / Orient" />
-        <Field label="Starting price in ₹ (0 for enquiry)" name="price" type="number" min={0} max={10000000} step="1" defaultValue={editing.price ?? 0} />
+        <Field label={`${cap} name`} name="name" defaultValue={editing.name} required maxLength={100} />
+        <Field label="Category"><select name="category" defaultValue={editing.category || categories[0]}>{categories.map(cat => <option key={cat}>{cat}</option>)}</select></Field>
+        {showBrand && <Field label="Brands / variants (optional)" name="brand" defaultValue={editing.brand} maxLength={120} placeholder="e.g. Crompton / Havells / Orient" />}
+        <Field label={priceLabel} name="price" type="number" min={0} max={10000000} step="1" defaultValue={editing.price ?? 0} />
       </div>
       <Field label="Description"><textarea name="description" maxLength={500} required defaultValue={editing.description} /></Field>
-      <Field label="Equipment photo (JPEG, PNG or WebP, max 3 MB)" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
+      <Field label={`${cap} photo (JPEG, PNG or WebP, max 3 MB)`} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
         const picked = event.target.files?.[0] || null
         setFileError(picked && picked.size > 3145728 ? 'Choose an image up to 3 MB.' : '')
         setFile(picked)
       }} />
       {editing.hasImage && <label className="check"><input type="checkbox" name="removeImage" /> Remove uploaded photo</label>}
       <div className="form-actions">
-        <label className="check"><input type="checkbox" name="inStock" defaultChecked={editing.inStock ?? true} /> In Stock</label>
+        {showInStock && <label className="check"><input type="checkbox" name="inStock" defaultChecked={editing.inStock ?? true} /> In Stock</label>}
         <label className="check"><input type="checkbox" name="active" defaultChecked={editing.active ?? true} /> Visible on website</label>
       </div>
       {fileError && <p className="error" role="alert">{fileError}</p>}<SaveError save={save} />
-      <div className="form-actions"><Action disabled={save.busy || Boolean(fileError)}>Save equipment</Action><Action type="button" kind="secondary" onClick={() => startEdit(null)}>Cancel</Action></div>
+      <div className="form-actions"><Action disabled={save.busy || Boolean(fileError)}>Save {singular}</Action><Action type="button" kind="secondary" onClick={() => startEdit(null)}>Cancel</Action></div>
     </form></Panel>}
     <Panel><SaveError save={save} /><ReadState query={query}>{data => <>{data.items.length ? data.items.map(item => {
-      const thumb = productImage(item)
+      const thumb = catalogImage(imageKind, item)
+      const FallbackIcon = imageKind === 'services' ? Wrench : ShoppingBag
       return <div className="address-row product-admin-row" key={item._id}>
         <div className="product-admin-info">
-          <div className="product-thumb">{thumb ? <img src={thumb} alt="" /> : <ShoppingBag size={20} />}</div>
+          <div className="product-thumb">{thumb ? <img src={thumb} alt="" /> : <FallbackIcon size={20} />}</div>
           <div>
-            <strong>{item.name} · {item.active ? 'Visible' : 'Hidden'} · {item.inStock ? 'In Stock' : 'On Order'}</strong>
-            <p>{item.category}{item.brand ? ` · ${item.brand}` : ''}{item.price > 0 ? ` · ₹${Number(item.price).toLocaleString('en-IN')}` : ' · Price on enquiry'}</p>
+            <strong>{item.name} · {item.active ? 'Visible' : 'Hidden'}{showInStock ? (item.inStock ? ' · In Stock' : ' · On Order') : ''}</strong>
+            <p>{item.category || categories[0]}{item.brand ? ` · ${item.brand}` : ''}{item.price > 0 ? ` · ₹${Number(item.price).toLocaleString('en-IN')}` : showInStock ? ' · Price on enquiry' : ' · Standard inspection'}</p>
             <small>{item.description}</small>
           </div>
         </div>
         <div className="form-actions">
           <Action kind="secondary" disabled={save.busy} onClick={() => startEdit(item)}>Edit</Action>
-          <Action kind="danger" disabled={save.busy} onClick={() => remove(item)}>Remove</Action>
+          {item.slug !== protectedSlug && <Action kind="danger" disabled={save.busy} onClick={() => remove(item)}>Remove</Action>}
         </div>
       </div>
-    }) : <Empty title="No equipment items yet." />}<Pages data={data} page={page} setPage={setPage} /></>}</ReadState></Panel>
+    }) : <Empty title={emptyTitle} />}<Pages data={data} page={page} setPage={setPage} /></>}</ReadState></Panel>
   </>
+}
+export function ProductsAdmin() {
+  return <CatalogAdmin endpoint="/admin/products" imageKind="products" title="Equipment & sales catalog" description="Add, edit, or remove electrical equipment displayed on the public Sales page." singular="equipment" categories={productCategories} showBrand showInStock priceLabel="Starting price in ₹ (0 for enquiry)" emptyTitle="No equipment items yet." />
+}
+export function ServicesAdmin() {
+  return <CatalogAdmin endpoint="/admin/services" imageKind="services" title="Service catalog & management" description="Add, edit, or remove electrical services shown on the public website and booking form." singular="service" categories={serviceCategories} priceLabel="Starting visit charge in ₹ (0 for standard)" emptyTitle="No services yet." protectedSlug="general" />
 }

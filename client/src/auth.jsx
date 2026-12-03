@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { api } from './api'
+import { api, setTabSession } from './api'
 import { Action, Arrow, Field, SaveError, useSave, useSession } from './ui'
 const modes = {
   login: ['Sign in', 'Access your bookings and track service updates.'],
@@ -11,7 +11,7 @@ const modes = {
 export function Auth({ mode }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { setUser } = useSession()
+  const { user, setUser } = useSession()
   const save = useSave()
   const [notice, setNotice] = useState('')
   const [resetToken] = useState(() => location.hash.slice(1))
@@ -24,10 +24,12 @@ export function Auth({ mode }) {
     if (!result) return
     if (mode === 'forgot') return setNotice(result.data.message)
     if (mode === 'reset') return navigate('/login', { state: { notice: 'Password updated. Sign in with your new password.' }, replace: true })
+    setTabSession(result.data)
     setUser(result.data)
     navigate(result.data.role === 'admin' ? '/admin' : location.state?.from || '/account', { replace: true })
   }
   return <section className="section auth-wrap"><div className="panel auth-panel"><h1>{title}</h1><p>{description}</p>
+    {user && (mode === 'login' || mode === 'register') && <p className="notice" role="status">Signed in in this tab as <strong>{user.name}</strong> ({user.role}). <Link to={user.role === 'admin' ? '/admin' : '/account'}>Open workspace</Link> — signing in below updates only this tab.</p>}
     {(notice || location.state?.notice) && <p className="notice" role="status">{notice || location.state.notice}</p>}
     {mode === 'reset' && !/^[a-f0-9]{64}$/.test(resetToken) ? <p className="error">This reset link is invalid. <Link to="/forgot-password">Request a new link</Link></p> : <form onSubmit={submit}>
       {mode === 'register' && <><Field label="Full name" name="name" autoComplete="name" required maxLength={100} /><Field label="Mobile number" name="mobile" type="tel" autoComplete="tel" required maxLength={22} /></>}

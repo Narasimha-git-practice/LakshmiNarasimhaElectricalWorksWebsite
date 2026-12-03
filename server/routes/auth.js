@@ -16,20 +16,22 @@ export function authRoutes(cfg) {
   router.post('/register', limited, async (req, res) => {
     const data = z.object({ name: text(100), email, mobile, password }).parse(req.body)
     const user = await User.create({ ...data, password: await bcrypt.hash(data.password, 12) })
-    await issueSession(res, user, cfg)
-    res.status(201).json(publicUser(user))
+    const session = await issueSession(res, user, cfg, { tabMode: req.get('x-tab-session') === '1' })
+    res.status(201).json(session)
   })
   router.post('/login', limited, async (req, res) => {
     const data = z.object({ email, password: z.string().max(72) }).parse(req.body)
     const user = await User.findOne({ email: data.email }).select('+password')
     const valid = await bcrypt.compare(data.password, user?.password || fakePassword)
     if (!user?.active || !valid) fail(401, 'Email or password is incorrect.')
-    await issueSession(res, user, cfg)
-    res.json(publicUser(user))
+    const session = await issueSession(res, user, cfg, { tabMode: req.get('x-tab-session') === '1' })
+    res.json(session)
   })
   router.get('/me', protect(cfg), (req, res) => res.json(publicUser(req.user)))
   router.post('/refresh', rateLimit({ windowMs: 60000, limit: 60 }), async (req, res) => {
-    const raw = req.cookies.refresh
+    const tabMode = req.get('x-tab-session') === '1'
+    const raw = tabMode ? req.body?.refreshToken : req.cookies.refresh
+    if (typeof raw !== 'string' || !raw) fail(401, 'Please sign in again.')
     let claims
     try { claims = jwt.verify(raw, cfg.secret, { algorithms: ['HS256'], audience: 'refresh' }) }
     catch { fail(401, 'Please sign in again.') }
@@ -37,12 +39,14 @@ export function authRoutes(cfg) {
     if (!stored) fail(401, 'Please sign in again.')
     const user = await User.findById(stored.user)
     if (!user?.active || user.sessionVersion !== stored.sessionVersion) fail(401, 'Please sign in again.')
-    await issueSession(res, user, cfg)
-    res.json(publicUser(user))
+    const session = await issueSession(res, user, cfg, { tabMode })
+    res.json(session)
   })
   router.post('/logout', async (req, res) => {
-    if (req.cookies.refresh) await RefreshToken.deleteOne({ hash: hash(req.cookies.refresh) })
-    clearSession(res, cfg)
+    const tabMode = req.get('x-tab-session') === '1'
+    const raw = tabMode ? req.body?.refreshToken : req.cookies.refresh
+    if (typeof raw === 'string' && raw) await RefreshToken.deleteOne({ hash: hash(raw) })
+    if (!tabMode) clearSession(res, cfg)
     res.sendStatus(204)
   })
   router.post('/forgot', limited, async (req, res) => {

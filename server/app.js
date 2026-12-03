@@ -18,7 +18,7 @@ export function createApp(cfg) {
   const app = express()
   if (cfg.proxy) app.set('trust proxy', cfg.proxy)
   app.disable('x-powered-by')
-  app.use(helmet({ strictTransportSecurity: cfg.production ? undefined : false, contentSecurityPolicy: { directives: { upgradeInsecureRequests: cfg.production ? [] : null } } }))
+  app.use(helmet({ strictTransportSecurity: cfg.production ? undefined : false, contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:'], upgradeInsecureRequests: cfg.production ? [] : null } } }))
   app.use('/api', cors({ origin: cfg.origin, credentials: true }))
   app.use('/api', rateLimit({ windowMs: 60000, limit: 240, message: { message: 'Too many requests. Try again shortly.' } }))
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
@@ -26,19 +26,21 @@ export function createApp(cfg) {
   app.get('/api/health', (_req, res) => res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({ database: mongoose.connection.readyState === 1 ? 'connected' : 'unavailable' }))
   app.get('/api/public', async (_req, res) => {
     const [services, products, business, reviews] = await Promise.all([
-      Service.find({ active: true }).select('slug name description').sort('createdAt').limit(100).lean(),
+      Service.find({ active: true }).select('slug name category price description imageUrl hasImage updatedAt').sort('createdAt').limit(100).lean(),
       Product.find({ active: true }).select('slug name category brand price description imageUrl hasImage inStock updatedAt').sort('createdAt').limit(100).lean(),
       Business.findOne({ key: 'website' }).select('phone email address hours about headline intro').lean(),
       Review.find({ published: true, publishConsent: true }).select('rating text').sort({ createdAt: -1 }).limit(6).lean(),
     ])
     res.json({ services, products, business, reviews })
   })
-  app.get('/api/products/:id/image', async (req, res) => {
-    const product = await Product.findById(id(req.params.id)).select('image')
-    if (!product?.image) fail(404, 'Image not found.')
+  const serveImage = (Model) => async (req, res) => {
+    const record = await Model.findById(id(req.params.id)).select('image')
+    if (!record?.image) fail(404, 'Image not found.')
     res.set('Cache-Control', 'public, max-age=300')
-    res.type('jpeg').send(product.image)
-  })
+    res.type('jpeg').send(record.image)
+  }
+  app.get('/api/products/:id/image', serveImage(Product))
+  app.get('/api/services/:id/image', serveImage(Service))
   app.use('/api/auth', authRoutes(cfg))
   app.use('/api/customer', customerRoutes(cfg))
   app.use('/api/complaints', complaintRoutes(cfg))

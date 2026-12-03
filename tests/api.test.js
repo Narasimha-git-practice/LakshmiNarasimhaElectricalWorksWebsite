@@ -139,4 +139,43 @@ test('registration, rotation, ownership, idempotent booking and manual service l
   assert.equal(updatedProduct.data.price, 3199)
   assert.equal((await admin.request('/admin/products/' + createdProduct.data._id, 'DELETE')).status, 204)
   assert.equal((await admin.request('/admin/products/' + createdProduct.data._id, 'DELETE')).status, 404)
+
+  const serviceForm = new FormData()
+  serviceForm.set('payload', JSON.stringify({ name: 'Test Inverter Service ' + run.slice(0, 6), category: 'Power Backup', price: 350, description: 'UPS and battery check.', active: true }))
+  serviceForm.append('image', new Blob([image], { type: 'image/png' }), 'service.png')
+  const createdService = await admin.request('/admin/services', 'POST', serviceForm)
+  assert.equal(createdService.status, 201)
+  assert.equal(createdService.data.hasImage, true)
+  assert.equal((await second.request('/services/' + createdService.data._id + '/image')).status, 200)
+  const updatedService = await admin.request('/admin/services/' + createdService.data._id, 'PATCH', { name: createdService.data.name, category: 'Power Backup', price: 450, description: 'Updated UPS check.', active: true })
+  assert.equal(updatedService.status, 200)
+  assert.equal(updatedService.data.price, 450)
+  assert.equal((await admin.request('/admin/services/' + createdService.data._id, 'DELETE')).status, 204)
+  const generalService = (await admin.request('/admin/services')).data.items.find(item => item.slug === 'general')
+  assert.equal((await admin.request('/admin/services/' + generalService._id, 'DELETE')).status, 422)
+
+  // Isolated per-tab sessions (X-Tab-Session: 1)
+  const tab1Login = await first.request('/auth/login', 'POST', { email, password: reset.password }, { 'X-Tab-Session': '1' })
+  assert.equal(tab1Login.status, 200)
+  assert.ok(tab1Login.data.accessToken && tab1Login.data.refreshToken)
+  assert.ok(tab1Login.data.sessionExpiresAt > Date.now() && tab1Login.data.accessExpiresAt > Date.now())
+  assert.equal(tab1Login.cookies.length, 0)
+
+  const tab2Login = await first.request('/auth/login', 'POST', { email: adminEmail, password }, { 'X-Tab-Session': '1' })
+  assert.equal(tab2Login.status, 200)
+  assert.equal(tab2Login.data.role, 'admin')
+
+  // Fresh tab with X-Tab-Session: 1 and no Bearer does not inherit cookies
+  assert.equal((await first.request('/auth/me', 'GET', undefined, { 'X-Tab-Session': '1' })).status, 401)
+  // Tab 1 remains customer while Tab 2 remains admin
+  assert.equal((await first.request('/auth/me', 'GET', undefined, { 'X-Tab-Session': '1', Authorization: 'Bearer ' + tab1Login.data.accessToken })).data.role, 'customer')
+  assert.equal((await first.request('/auth/me', 'GET', undefined, { 'X-Tab-Session': '1', Authorization: 'Bearer ' + tab2Login.data.accessToken })).data.role, 'admin')
+
+  // Tab 1 refreshes independently; Tab 2 logout does not revoke Tab 1
+  const tab1Refresh = await first.request('/auth/refresh', 'POST', { refreshToken: tab1Login.data.refreshToken }, { 'X-Tab-Session': '1' })
+  assert.equal(tab1Refresh.status, 200)
+  assert.equal((await first.request('/auth/refresh', 'POST', { refreshToken: tab1Login.data.refreshToken }, { 'X-Tab-Session': '1' })).status, 401)
+  assert.equal((await first.request('/auth/logout', 'POST', { refreshToken: tab2Login.data.refreshToken }, { 'X-Tab-Session': '1' })).status, 204)
+  assert.equal((await first.request('/auth/refresh', 'POST', { refreshToken: tab2Login.data.refreshToken }, { 'X-Tab-Session': '1' })).status, 401)
+  assert.equal((await first.request('/auth/me', 'GET', undefined, { 'X-Tab-Session': '1', Authorization: 'Bearer ' + tab1Refresh.data.accessToken })).status, 200)
 })

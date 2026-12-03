@@ -10,25 +10,54 @@ const techSchema = z.object({
   name: text(100), mobile, specialization: text(120), experience: z.number().int().min(0).max(80),
   availability: z.enum(['Available', 'Busy', 'Unavailable']), active: z.boolean(),
 })
-const serviceSchema = z.object({ name: text(100), description: text(500), active: z.boolean() })
+const imageUrlField = (prefix, message) => z.string().trim().max(300).refine(v => !v || v.startsWith(prefix), message).optional().default('')
+const serviceSchema = z.object({
+  name: text(100),
+  category: text(60).default('General'),
+  price: z.coerce.number().min(0).max(10000000).default(0),
+  description: text(500),
+  imageUrl: imageUrlField('/services/', 'Use an uploaded image or local service path.'),
+  active: z.boolean().default(true),
+  removeImage: z.boolean().optional(),
+})
 const productSchema = z.object({
   name: text(100),
   category: text(60).default('Home Care'),
   brand: text(120, 0).default(''),
   price: z.coerce.number().min(0).max(10000000).default(0),
   description: text(500),
-  imageUrl: z.string().trim().max(300).refine(v => !v || v.startsWith('/products/'), 'Use an uploaded image or local product path.').optional().default(''),
+  imageUrl: imageUrlField('/products/', 'Use an uploaded image or local product path.'),
   inStock: z.boolean().default(true),
   active: z.boolean().default(true),
   removeImage: z.boolean().optional(),
 })
-const productUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1, fields: 1, fieldSize: 10000, parts: 3 } })
-function parseProductBody(req) {
+const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1, fields: 1, fieldSize: 10000, parts: 3 } })
+function parseCatalogBody(schema, req, label) {
   let input = req.body
   if (req.is('multipart/form-data')) {
-    try { input = JSON.parse(req.body.payload) } catch { fail(400, 'Product details could not be read.') }
+    try { input = JSON.parse(req.body.payload) } catch { fail(400, `${label} details could not be read.`) }
   }
-  return productSchema.parse(input)
+  return schema.parse(input)
+}
+async function uniqueSlug(Model, name, label) {
+  const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  if (!baseSlug) fail(422, `Include a letter or digit in the ${label} name.`)
+  return (await Model.exists({ slug: baseSlug })) ? `${baseSlug}-${token(3)}` : baseSlug
+}
+const cleanCatalogDoc = (doc) => {
+  const clean = doc.toObject()
+  delete clean.image
+  return clean
+}
+async function applyCatalogImage(doc, file, removeImage) {
+  if (file) {
+    doc.image = await normalizeImage(file.buffer, 1000)
+    doc.hasImage = true
+    doc.imageUrl = ''
+  } else if (removeImage) {
+    doc.image = undefined
+    doc.hasImage = false
+  }
 }
 const blankEmail = z.union([email, z.literal('')])
 const businessSchema = z.object({
@@ -73,51 +102,46 @@ export function adminRoutes(cfg) {
     res.json({ _id: user.id, ...data })
   })
   router.get('/services', async (req, res) => res.json(await paginate(Service, {}, req.query)))
-  router.post('/services', async (req, res) => {
-    const data = serviceSchema.parse(req.body)
-    const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    if (!slug) fail(422, 'Include a letter or digit in the service name.')
-    res.status(201).json(await Service.create({ ...data, slug }))
+  router.post('/services', imageUpload.single('image'), async (req, res) => {
+    const { removeImage: _unused, ...data } = parseCatalogBody(serviceSchema, req, 'Service')
+    const slug = await uniqueSlug(Service, data.name, 'service')
+    const image = req.file ? await normalizeImage(req.file.buffer, 1000) : undefined
+    const service = await Service.create({ ...data, slug, ...(image ? { image, hasImage: true, imageUrl: '' } : {}) })
+    res.status(201).json(cleanCatalogDoc(service))
   })
-  router.patch('/services/:id', async (req, res) => {
-    const data = serviceSchema.parse(req.body)
+  router.patch('/services/:id', imageUpload.single('image'), async (req, res) => {
+    const { removeImage, ...fields } = parseCatalogBody(serviceSchema, req, 'Service')
     const service = await Service.findById(id(req.params.id))
     if (!service) fail(404, 'Service not found.')
-    if (service.slug === 'general' && !data.active) fail(422, 'Keep general assistance enabled for quick booking.')
-    Object.assign(service, data)
+    if (service.slug === 'general' && !fields.active) fail(422, 'Keep general assistance enabled for quick booking.')
+    Object.assign(service, fields)
+    await applyCatalogImage(service, req.file, removeImage)
     await service.save()
-    res.json(service)
+    res.json(cleanCatalogDoc(service))
+  })
+  router.delete('/services/:id', async (req, res) => {
+    const service = await Service.findById(id(req.params.id))
+    if (!service) fail(404, 'Service not found.')
+    if (service.slug === 'general') fail(422, 'Keep general assistance enabled for quick booking.')
+    await service.deleteOne()
+    res.sendStatus(204)
   })
   router.get('/products', async (req, res) => res.json(await paginate(Product, {}, req.query)))
-  router.post('/products', productUpload.single('image'), async (req, res) => {
-    const data = parseProductBody(req)
-    const baseSlug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    if (!baseSlug) fail(422, 'Include a letter or digit in the product name.')
-    const slug = (await Product.exists({ slug: baseSlug })) ? `${baseSlug}-${token(3)}` : baseSlug
+  router.post('/products', imageUpload.single('image'), async (req, res) => {
+    const { removeImage: _unused, ...data } = parseCatalogBody(productSchema, req, 'Product')
+    const slug = await uniqueSlug(Product, data.name, 'product')
     const image = req.file ? await normalizeImage(req.file.buffer, 1000) : undefined
     const product = await Product.create({ ...data, slug, ...(image ? { image, hasImage: true, imageUrl: '' } : {}) })
-    const clean = product.toObject()
-    delete clean.image
-    res.status(201).json(clean)
+    res.status(201).json(cleanCatalogDoc(product))
   })
-  router.patch('/products/:id', productUpload.single('image'), async (req, res) => {
-    const data = parseProductBody(req)
+  router.patch('/products/:id', imageUpload.single('image'), async (req, res) => {
+    const { removeImage, ...fields } = parseCatalogBody(productSchema, req, 'Product')
     const product = await Product.findById(id(req.params.id))
     if (!product) fail(404, 'Product not found.')
-    const { removeImage, ...fields } = data
     Object.assign(product, fields)
-    if (req.file) {
-      product.image = await normalizeImage(req.file.buffer, 1000)
-      product.hasImage = true
-      product.imageUrl = ''
-    } else if (removeImage) {
-      product.image = undefined
-      product.hasImage = false
-    }
+    await applyCatalogImage(product, req.file, removeImage)
     await product.save()
-    const clean = product.toObject()
-    delete clean.image
-    res.json(clean)
+    res.json(cleanCatalogDoc(product))
   })
   router.delete('/products/:id', async (req, res) => {
     const deleted = await Product.findByIdAndDelete(id(req.params.id))

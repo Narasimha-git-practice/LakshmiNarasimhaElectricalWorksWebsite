@@ -7,7 +7,10 @@ import { email, password } from './validators/index.js'
 const cfg = config()
 try {
   await database(cfg.mongo)
-  for (const [slug, name, description] of catalog) await Service.updateOne({ slug }, { $setOnInsert: { name, description, active: true } }, { upsert: true })
+  for (const [slug, name, category, price, description, imageUrl] of catalog) {
+    await Service.updateOne({ slug }, { $setOnInsert: { name, category, price, description, imageUrl, hasImage: false, active: true } }, { upsert: true })
+    await Service.updateOne({ slug, hasImage: { $ne: true }, $or: [{ imageUrl: { $exists: false } }, { imageUrl: '' }] }, { $set: { category, price, imageUrl } })
+  }
   for (const [slug, name, category, brand, price, description, imageUrl] of equipmentCatalog) {
     await Product.updateOne({ slug }, { $setOnInsert: { name, category, brand, price, description, imageUrl, hasImage: false, inStock: true, active: true } }, { upsert: true })
   }

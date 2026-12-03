@@ -1,20 +1,21 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useState } from 'react'
-import { ArrowUpRight, CalendarCheck, CheckCircle2, CircleHelp, ClipboardList, HardHat, Lightbulb, MapPin, Menu, PlugZap, ShieldCheck, ShoppingBag, Wrench, X, Zap } from 'lucide-react'
+import { ArrowUpRight, CalendarCheck, CheckCircle2, CircleHelp, ClipboardList, HardHat, MapPin, Menu, ShieldCheck, ShoppingBag, Wrench, X, Zap } from 'lucide-react'
 import { Action, Arrow, Brand, Empty, ReadState, useQuery, useSession } from './ui'
 const categories = [
-  ['wiring', 'Wiring & rewiring', 'New installations, upgrades and replacement wiring.'],
-  ['repairs', 'Electrical repairs', 'Troubleshoot power issues, switches and outlets.'],
-  ['lighting', 'Lighting installation', 'Indoor and outdoor lighting installation and upgrades.'],
-  ['safety', 'Safety inspections', 'Identify electrical issues before they become bigger problems.'],
+  { slug: 'backup-ups-services', name: 'Backups & UPS Services', category: 'Power Backup', price: 350, description: 'Inverter and UPS installation, battery health checks, load wiring, and backup troubleshooting.', imageUrl: '/services/backup-ups-services.webp' },
+  { slug: 'gas-geyser-services', name: 'Gas Geyser Services', category: 'Water Heating', price: 350, description: 'Gas and electric geyser servicing, auto-ignition repair, burner cleaning, and wall installation.', imageUrl: '/services/gas-geyser-services.webp' },
+  { slug: 'ceiling-fan-repair', name: 'Ceiling Fans & Fan Repair', category: 'Appliance Repair', price: 250, description: 'Ceiling and pedestal fan installation, capacitor replacement, motor rewinding, and speed regulator fixes.', imageUrl: '/services/ceiling-fan-repair.webp' },
+  { slug: 'electric-board-fixing', name: 'Electric Board Fixing', category: 'Switchboards & Safety', price: 300, description: 'Switchboard repair, modular socket replacement, MCB distribution board upgrades, and tripping fixes.', imageUrl: '/services/electric-board-fixing.webp' },
 ]
-const icons = { wiring: PlugZap, repairs: Wrench, lighting: Lightbulb, safety: ShieldCheck }
 const nav = [['/', 'Home'], ['/about', 'About Us'], ['/services', 'Services'], ['/sales', 'Sales'], ['/contact', 'Contact']]
-export function productImage(product) {
-  if (product.hasImage) return `/api/products/${product._id}/image?v=${encodeURIComponent(product.updatedAt || '')}`
-  return product.imageUrl || ''
+export function catalogImage(kind, item) {
+  if (item.hasImage) return `/api/${kind}/${item._id}/image?v=${encodeURIComponent(item.updatedAt || '')}`
+  return item.imageUrl || ''
 }
-const formatPrice = price => (price > 0 ? '₹' + Number(price).toLocaleString('en-IN') : 'Enquire in store')
+export const productImage = item => catalogImage('products', item)
+export const serviceImage = item => catalogImage('services', item)
+const formatPrice = (price, fallback = 'Enquire in store') => (price > 0 ? '₹' + Number(price).toLocaleString('en-IN') : fallback)
 export function Header() {
   const { user } = useSession()
   const [open, setOpen] = useState(false)
@@ -29,28 +30,28 @@ export function Header() {
 export function Footer() {
   return <footer><div className="wrap footer-row"><Brand /><p>Power · Quality · Trust</p><nav aria-label="Legal"><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms</Link><Link to="/contact">Contact</Link></nav></div></footer>
 }
-function ServiceCards({ entries }) {
-  return <div className="card-grid">{entries.map(([slug, name, description, id]) => {
-    const Icon = icons[slug] || Zap
-    return <Link className="service-card" to={id ? '/book?service=' + id : '/services'} key={slug}><div className="card-top"><span className="icon-tile"><Icon size={23} /></span><ArrowUpRight size={18} /></div><h3>{name}</h3><p>{description}</p></Link>
-  })}</div>
-}
-function ProductCards({ products }) {
-  return <div className="product-grid">{products.map(item => {
-    const src = productImage(item)
+function CatalogGrid({ items, kind }) {
+  const isService = kind === 'services'
+  return <div className="product-grid">{items.map(item => {
+    const src = catalogImage(kind, item)
+    const badge = isService ? 'Available' : (item.inStock ? 'In Stock' : 'On Order')
+    const badgeClass = isService || item.inStock ? 'in-stock' : 'out-stock'
+    const priceLabel = isService ? (item.price > 0 ? 'Visit from' : 'Inspection') : (item.price > 0 ? 'Starting from' : 'Store pricing')
+    const priceValue = formatPrice(item.price, isService ? 'Book visit' : 'Enquire in store')
+    const ctaTo = isService ? (item._id ? '/book?service=' + item._id : '/services') : '/contact'
     return <article className="product-card" key={item._id || item.slug}>
       <div className="product-media">
-        {src ? <img src={src} alt={item.name} /> : <span className="icon-tile"><ShoppingBag size={28} /></span>}
-        <span className={'product-badge ' + (item.inStock ? 'in-stock' : 'out-stock')}>{item.inStock ? 'In Stock' : 'On Order'}</span>
+        {src ? <img src={src} alt={item.name} /> : <span className="icon-tile">{isService ? <Wrench size={28} /> : <ShoppingBag size={28} />}</span>}
+        <span className={'product-badge ' + badgeClass}>{badge}</span>
       </div>
       <div className="product-body">
-        <span className="product-category">{item.category}</span>
+        <span className="product-category">{item.category || (isService ? 'Electrical Service' : 'Equipment')}</span>
         <h3>{item.name}</h3>
         {item.brand && <small className="product-brand">{item.brand}</small>}
         <p>{item.description}</p>
         <div className="product-foot">
-          <div className="product-price"><small>{item.price > 0 ? 'Starting from' : 'Store pricing'}</small><strong>{formatPrice(item.price)}</strong></div>
-          <Link className="text-link" to="/contact">Enquire <ArrowUpRight size={15} /></Link>
+          <div className="product-price"><small>{priceLabel}</small><strong>{priceValue}</strong></div>
+          <Link className="text-link" to={ctaTo}>{isService ? 'Book service' : 'Enquire'} <ArrowUpRight size={15} /></Link>
         </div>
       </div>
     </article>
@@ -79,7 +80,7 @@ export function Home() {
   const { data } = useQuery('/public')
   const business = data?.business
   const live = data?.services.filter(service => service.slug !== 'general')
-  const entries = live ? live.map(service => [service.slug, service.name, service.description, service._id]) : categories
+  const entries = live || categories
   return <>
     <section className="hero"><div className="wrap hero-inner"><div className="hero-copy"><span className="eyebrow hero-kicker"><span /> ELECTRICAL SERVICES & RETAIL</span>
       <h1>{business?.headline || <>25 Years of Trust.<br /><em>Powering the Future.</em></>}</h1>
@@ -88,10 +89,10 @@ export function Home() {
     </div><small className="image-caption">Illustrative image</small></div></section>
     <div className="trust-bar"><div className="wrap trust-inner"><span><ShieldCheck /> 25 Years of Experience</span><span><Wrench /> Electrical Retail & Service</span><span><ClipboardList /> Service Request Tracking</span></div></div>
     <section className="section wrap"><div className="section-heading"><div><span className="eyebrow"><i /> OUR SERVICES</span><h2>Expert help for your<br className="desktop" /> electrical needs.</h2></div><Link className="text-link" to="/services">View all services <Arrow /></Link></div>
-      {entries.length ? <ServiceCards entries={entries} /> : <Empty title="Service categories are being updated." />}
+      {entries.length ? <CatalogGrid items={entries} kind="services" /> : <Empty title="Service categories are being updated." />}
     </section>
     {data?.products?.length > 0 && <section className="section wrap sales-home"><div className="section-heading"><div><span className="eyebrow"><i /> RETAIL &amp; APPLIANCES</span><h2>Electrical equipment<br className="desktop" /> &amp; home appliances.</h2></div><Link className="text-link" to="/sales">Browse all equipment <Arrow /></Link></div>
-      <ProductCards products={data.products} />
+      <CatalogGrid items={data.products} kind="products" />
     </section>}
     <section className="section process"><div className="wrap"><div className="section-heading"><div><span className="eyebrow"><i /> HOW IT WORKS</span><h2>From booking to completion.</h2></div></div><div className="steps">{steps.map(([Icon, title, text]) => <article key={title}><span className="icon-tile"><Icon size={24} /></span><h3>{title}</h3><p>{text}</p></article>)}</div></div></section>
     <section className="section wrap story"><div className="anniversary"><Zap size={36} /><strong>25</strong><span>YEARS OF EXPERIENCE</span></div><div><span className="eyebrow"><i /> ABOUT US</span><h2>Power, quality and trust.</h2><p>{business?.about || 'Lakshmi Narasimha Electrical Works brings 25 years of experience in electrical retail and service. We help customers get electrical work taken care of, with a straightforward way to book and track service online.'}</p><Action to="/about" kind="secondary">About our business <Arrow /></Action></div></section>
@@ -103,36 +104,41 @@ export function Home() {
     <div className="mobile-book"><Action to="/book"><Zap size={18} /> Book a Technician <Arrow /></Action></div>
   </>
 }
-export function Sales() {
+function CatalogBrowser({ eyebrow, title, lead, kind, placeholder, emptyTitle }) {
   const query = useQuery('/public')
   const [category, setCategory] = useState('All')
   const [search, setSearch] = useState('')
   return <section className="section wrap page">
-    <span className="eyebrow"><i /> RETAIL &amp; APPLIANCES</span>
-    <h1>Electrical Equipment Sales</h1>
-    <p className="lead">Browse ceiling and pedestal fans, kitchen appliances, water heaters, inverter batteries, iron boxes, and gas stoves available at our store. Visit or contact us for current models, warranty details, and installation support.</p>
+    <span className="eyebrow"><i /> {eyebrow}</span>
+    <h1>{title}</h1>
+    <p className="lead">{lead}</p>
     <ReadState query={query}>{data => {
-      const all = data.products || []
+      const all = data[kind] || []
       const cats = ['All', ...new Set(all.map(item => item.category).filter(Boolean))]
       const term = search.trim().toLowerCase()
-      const filtered = all.filter(item => (category === 'All' || item.category === category) && (!term || `${item.name} ${item.brand} ${item.description} ${item.category}`.toLowerCase().includes(term)))
+      const filtered = all.filter(item => (category === 'All' || item.category === category) && (!term || `${item.name} ${item.brand || ''} ${item.description} ${item.category || ''}`.toLowerCase().includes(term)))
       return <>
         <div className="sales-toolbar">
           <div className="filter-pills" role="tablist" aria-label="Filter by category">{cats.map(cat => <button type="button" key={cat} className={category === cat ? 'pill active' : 'pill'} onClick={() => setCategory(cat)}>{cat}</button>)}</div>
-          <input className="sales-search" type="search" placeholder="Search fans, mixies, geysers..." aria-label="Search equipment" value={search} onChange={event => setSearch(event.target.value)} />
+          <input className="sales-search" type="search" placeholder={placeholder} aria-label={`Search ${kind}`} value={search} onChange={event => setSearch(event.target.value)} />
         </div>
-        {filtered.length ? <ProductCards products={filtered} /> : <Empty title="No matching equipment found." />}
+        {filtered.length ? <CatalogGrid items={filtered} kind={kind} /> : <Empty title={emptyTitle} />}
       </>
     }}</ReadState>
   </section>
 }
+export function Sales() {
+  return <CatalogBrowser eyebrow="RETAIL & APPLIANCES" title="Electrical Equipment Sales" lead="Browse ceiling and pedestal fans, kitchen appliances, water heaters, inverter batteries, iron boxes, and gas stoves available at our store. Visit or contact us for current models, warranty details, and installation support." kind="products" placeholder="Search fans, mixies, geysers..." emptyTitle="No matching equipment found." />
+}
+export function Services() {
+  return <CatalogBrowser eyebrow="ELECTRICAL SERVICES" title="Electrical Services & Repairs" lead="Book trusted technicians for backups & UPS servicing, gas geyser repairs, ceiling fan fixes, electric board work, wiring, and safety inspections." kind="services" placeholder="Search backup, geyser, fan, board..." emptyTitle="No matching services found." />
+}
 export function PublicPage({ type }) {
   const query = useQuery('/public')
-  const labels = { about: 'About us', services: 'Electrical services', contact: 'Contact us' }
+  const labels = { about: 'About us', contact: 'Contact us' }
   return <section className="section wrap page"><span className="eyebrow"><i /> LAKSHMI NARASIMHA ELECTRICAL WORKS</span><h1>{labels[type]}</h1>
-    <ReadState query={query}>{data => type === 'services'
-      ? data.services.length ? <ServiceCards entries={data.services.map(service => [service.slug, service.name, service.description, service._id])} /> : <Empty title="No services are currently listed." />
-      : type === 'about' ? <><p className="lead">{data.business?.about || 'With 25 years of experience, Lakshmi Narasimha Electrical Works provides electrical retail and service. Book help for installations, repairs and general electrical assistance.'}</p><Action to="/book">Book a Technician <Arrow /></Action></>
+    <ReadState query={query}>{data => type === 'about'
+      ? <><p className="lead">{data.business?.about || 'With 25 years of experience, Lakshmi Narasimha Electrical Works provides electrical retail and service. Book help for installations, repairs and general electrical assistance.'}</p><Action to="/book">Book a Technician <Arrow /></Action></>
       : <><ContactDetails business={data.business} /><Action to="/book">Request electrical service <Arrow /></Action></>}</ReadState></section>
 }
 export function Legal({ terms = false }) {

@@ -21,7 +21,12 @@ export const Technician = create('Technician', {
   availability: { type: String, enum: ['Available', 'Busy', 'Unavailable'], default: 'Available' },
   active: { type: Boolean, default: true },
 })
-export const Service = create('Service', { slug: { type: String, unique: true }, name: String, description: String, active: { type: Boolean, default: true } })
+export const Service = create('Service', {
+  slug: { type: String, unique: true }, name: String, category: { type: String, default: 'General' },
+  price: { type: Number, default: 0 }, description: String,
+  imageUrl: { type: String, default: '' }, hasImage: { type: Boolean, default: false },
+  image: { type: Buffer, select: false }, active: { type: Boolean, default: true },
+})
 export const Product = create('Product', {
   slug: { type: String, unique: true }, name: String, category: { type: String, default: 'Home Care' },
   brand: { type: String, default: '' }, price: { type: Number, default: 0 }, description: String,
@@ -54,11 +59,15 @@ export const Business = create('Business', {
   about: String, headline: String, intro: String,
 })
 export const catalog = [
-  ['general', 'General electrical assistance', 'Get help identifying and resolving an electrical issue.'],
-  ['wiring', 'Wiring & rewiring', 'New installations, upgrades and replacement wiring.'],
-  ['repairs', 'Electrical repairs', 'Troubleshoot power issues, switches and outlets.'],
-  ['lighting', 'Lighting installation', 'Indoor and outdoor lighting installation and upgrades.'],
-  ['safety', 'Safety inspections', 'Identify electrical issues before they become bigger problems.'],
+  ['general', 'General electrical assistance', 'General', 0, 'Get help identifying and resolving any electrical issue at your home or shop.', '/services/general.webp'],
+  ['backup-ups-services', 'Backups & UPS Services', 'Power Backup', 350, 'Inverter and UPS installation, battery health checks, load wiring, and backup troubleshooting.', '/services/backup-ups-services.webp'],
+  ['gas-geyser-services', 'Gas Geyser Services', 'Water Heating', 350, 'Gas and electric geyser servicing, auto-ignition repair, burner cleaning, and wall installation.', '/services/gas-geyser-services.webp'],
+  ['ceiling-fan-repair', 'Ceiling Fans & Fan Repair', 'Appliance Repair', 250, 'Ceiling and pedestal fan installation, capacitor replacement, motor rewinding, and speed regulator fixes.', '/services/ceiling-fan-repair.webp'],
+  ['electric-board-fixing', 'Electric Board Fixing', 'Switchboards & Safety', 300, 'Switchboard repair, modular socket replacement, MCB distribution board upgrades, and tripping fixes.', '/services/electric-board-fixing.webp'],
+  ['wiring', 'Wiring & rewiring', 'Wiring & Lighting', 400, 'New installations, house rewiring, earthing checks, and replacement cabling.', '/services/wiring.webp'],
+  ['repairs', 'Appliance & Electrical Repairs', 'Appliance Repair', 250, 'Troubleshoot power issues, switches, outlets, mixies, electric cookers, and iron boxes.', '/services/repairs.webp'],
+  ['lighting', 'Lighting installation', 'Wiring & Lighting', 250, 'Indoor LED panels, chandeliers, and outdoor security lighting installation and upgrades.', '/services/lighting.webp'],
+  ['safety', 'Safety inspections', 'Switchboards & Safety', 450, 'Full load testing and earthing inspection to identify electrical issues before they become bigger problems.', '/services/safety.webp'],
 ]
 export const equipmentCatalog = [
   ['ceiling-fans', 'Ceiling Fans', 'Cooling', 'Crompton / Havells / Orient', 2199, 'High-speed and energy-saving BLDC ceiling fans with wide air throw and quiet operation.', '/products/ceiling-fans.webp'],
