@@ -20,13 +20,14 @@ export const transitions = {
   Cancelled: [],
 }
 export const customerCanCancel = (status) => ['Pending', 'Assigned'].includes(status)
+export async function normalizeImage(buffer, max = 1400) {
+  try {
+    const image = sharp(buffer, { limitInputPixels: 16000000 })
+    const { format } = await image.metadata()
+    if (!['jpeg', 'png', 'webp'].includes(format)) throw new Error()
+    return await image.rotate().resize({ width: max, height: max, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()
+  } catch { return fail(400, 'Use valid JPEG, PNG or WebP images up to 16 megapixels.') }
+}
 export async function normalizeImages(files) {
-  return Promise.all(files.map(async (file) => {
-    try {
-      const image = sharp(file.buffer, { limitInputPixels: 16000000 })
-      const { format } = await image.metadata()
-      if (!['jpeg', 'png', 'webp'].includes(format)) throw new Error()
-      return await image.rotate().resize({ width: 1400, height: 1400, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer()
-    } catch { return fail(400, 'Use valid JPEG, PNG or WebP images up to 16 megapixels.') }
-  }))
+  return Promise.all(files.map(file => normalizeImage(file.buffer)))
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, CalendarPlus, ClipboardList, LayoutDashboard, LogOut, MapPin, Settings, ShieldCheck, Star, Users, Wrench } from 'lucide-react'
+import { Bell, CalendarPlus, ClipboardList, LayoutDashboard, LogOut, MapPin, Settings, ShieldCheck, ShoppingBag, Star, Users, Wrench } from 'lucide-react'
 import '@fontsource/poppins/latin-400.css'
 import '@fontsource/poppins/latin-500.css'
 import '@fontsource/poppins/latin-600.css'
@@ -10,13 +10,13 @@ import '@fontsource/poppins/latin-800.css'
 import './style.css'
 import { api } from './api'
 import { Action, Brand, SaveError, Session, Toast, useSave, useSession } from './ui'
-import { Footer, Header, Home, Legal, PublicPage } from './public'
+import { Footer, Header, Home, Legal, PublicPage, Sales } from './public'
 import { Auth } from './auth'
 import { Booking, Dashboard, Notifications, Profile, Requests, Tracking } from './customer'
-import { AdminComplaints, AdminDashboard, BusinessSettings, Directory, EditComplaint, Feedback } from './admin'
+import { AdminComplaints, AdminDashboard, BusinessSettings, Directory, EditComplaint, Feedback, ProductsAdmin } from './admin'
 
 const customerLinks = [[LayoutDashboard, '/account', 'Overview'], [CalendarPlus, '/book', 'Book a Technician'], [Wrench, '/complaint', 'Raise a Complaint'], [ClipboardList, '/account/requests', 'Service History'], [MapPin, '/account/profile', 'Profile & Addresses'], [Bell, '/account/notifications', 'Notifications']]
-const adminLinks = [[LayoutDashboard, '/admin', 'Overview'], [ClipboardList, '/admin/complaints', 'Complaints'], [Wrench, '/admin/technicians', 'Technicians'], [Users, '/admin/customers', 'Customers'], [CalendarPlus, '/admin/services', 'Services'], [Star, '/admin/feedback', 'Feedback'], [Settings, '/admin/business', 'Business Settings']]
+const adminLinks = [[LayoutDashboard, '/admin', 'Overview'], [ClipboardList, '/admin/complaints', 'Complaints'], [Wrench, '/admin/technicians', 'Technicians'], [Users, '/admin/customers', 'Customers'], [CalendarPlus, '/admin/services', 'Services'], [ShoppingBag, '/admin/products', 'Equipment Sales'], [Star, '/admin/feedback', 'Feedback'], [Settings, '/admin/business', 'Business Settings']]
 function PublicLayout() {
   return <><Header /><main id="content"><Outlet /></main><Footer /></>
 }
@@ -66,6 +66,7 @@ function App() {
   }}><a href="#content" className="skip">Skip to content</a><Scroll /><Routes>
     <Route element={<PublicLayout />}>
       <Route index element={<Home />} />
+      <Route path="sales" element={<Sales />} />
       {['about', 'services', 'contact'].map(type => <Route key={type} path={type} element={<PublicPage type={type} />} />)}
       {[['login', 'login'], ['register', 'register'], ['forgot-password', 'forgot'], ['reset-password', 'reset']].map(([path, mode]) => <Route key={path} path={path} element={<Auth key={mode} mode={mode} />} />)}
       <Route path="privacy" element={<Legal />} /><Route path="terms" element={<Legal terms />} />
@@ -80,6 +81,7 @@ function App() {
       <Route path="admin" element={<AdminDashboard />} /><Route path="admin/complaints" element={<AdminComplaints />} />
       <Route path="admin/complaints/:id" element={<Tracking admin edit={(item, reload) => <EditComplaint item={item} reload={reload} />} />} />
       {['technicians', 'customers', 'services'].map(section => <Route key={section} path={'admin/' + section} element={<Directory key={section} section={section} />} />)}
+      <Route path="admin/products" element={<ProductsAdmin />} />
       <Route path="admin/feedback" element={<Feedback />} /><Route path="admin/business" element={<BusinessSettings />} />
     </Route></Route>
   </Routes>{toast && <div className="toast" role="status">{toast}</div>}</Toast.Provider></Session.Provider></BrowserRouter>

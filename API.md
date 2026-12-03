@@ -5,7 +5,8 @@ Base path `/api`. Requests and responses use JSON unless shown otherwise. Browse
 | Method and path | Access | Purpose and payload |
 | --- | --- | --- |
 | GET /health | Public | Database readiness |
-| GET /public | Public | Active service catalog, business details and published feedback |
+| GET /public | Public | Active service catalog, active equipment catalog, business details and published feedback |
+| GET /products/:id/image | Public | Equipment JPEG attachment when uploaded via admin |
 | POST /auth/register | Public | `name, email, mobile, password` |
 | POST /auth/login | Public | `email, password` |
 | POST /auth/refresh | Refresh cookie | Rotate the current refresh token |
@@ -37,6 +38,10 @@ Base path `/api`. Requests and responses use JSON unless shown otherwise. Browse
 | GET /admin/services | Admin | Service catalog |
 | POST /admin/services | Admin | `name, description, active` |
 | PATCH /admin/services/:id | Admin | Update service fields |
+| GET /admin/products | Admin | Equipment sales catalog |
+| POST /admin/products | Admin | JSON or multipart `payload` + `image` (`name, category, brand, price, description, inStock, active`) |
+| PATCH /admin/products/:id | Admin | Update equipment fields and optional `image` or `removeImage` |
+| DELETE /admin/products/:id | Admin | Remove equipment item from catalog |
 | GET /admin/reviews | Admin | Customer feedback |
 | PATCH /admin/reviews/:id | Admin | `published` |
 | GET /admin/business | Admin | Website settings |

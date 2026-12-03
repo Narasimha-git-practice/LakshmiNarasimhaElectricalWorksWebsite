@@ -11,8 +11,8 @@ import { customerRoutes } from './routes/customer.js'
 import { complaintRoutes } from './routes/complaints.js'
 import { adminRoutes } from './routes/admin.js'
 import { csrf } from './middleware/security.js'
-import { Business, Review, Service } from './models/index.js'
-import { HttpError } from './utils/http.js'
+import { Business, Product, Review, Service } from './models/index.js'
+import { HttpError, fail, id } from './utils/http.js'
 const dist = fileURLToPath(new URL('../client/dist/', import.meta.url))
 export function createApp(cfg) {
   const app = express()
@@ -25,12 +25,19 @@ export function createApp(cfg) {
   app.use('/api', csrf(cfg), express.json({ limit: '32kb' }), cookieParser())
   app.get('/api/health', (_req, res) => res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({ database: mongoose.connection.readyState === 1 ? 'connected' : 'unavailable' }))
   app.get('/api/public', async (_req, res) => {
-    const [services, business, reviews] = await Promise.all([
+    const [services, products, business, reviews] = await Promise.all([
       Service.find({ active: true }).select('slug name description').sort('createdAt').limit(100).lean(),
+      Product.find({ active: true }).select('slug name category brand price description imageUrl hasImage inStock updatedAt').sort('createdAt').limit(100).lean(),
       Business.findOne({ key: 'website' }).select('phone email address hours about headline intro').lean(),
       Review.find({ published: true, publishConsent: true }).select('rating text').sort({ createdAt: -1 }).limit(6).lean(),
     ])
-    res.json({ services, business, reviews })
+    res.json({ services, products, business, reviews })
+  })
+  app.get('/api/products/:id/image', async (req, res) => {
+    const product = await Product.findById(id(req.params.id)).select('image')
+    if (!product?.image) fail(404, 'Image not found.')
+    res.set('Cache-Control', 'public, max-age=300')
+    res.type('jpeg').send(product.image)
   })
   app.use('/api/auth', authRoutes(cfg))
   app.use('/api/customer', customerRoutes(cfg))

@@ -22,6 +22,12 @@ export const Technician = create('Technician', {
   active: { type: Boolean, default: true },
 })
 export const Service = create('Service', { slug: { type: String, unique: true }, name: String, description: String, active: { type: Boolean, default: true } })
+export const Product = create('Product', {
+  slug: { type: String, unique: true }, name: String, category: { type: String, default: 'Home Care' },
+  brand: { type: String, default: '' }, price: { type: Number, default: 0 }, description: String,
+  imageUrl: { type: String, default: '' }, hasImage: { type: Boolean, default: false },
+  image: { type: Buffer, select: false }, inStock: { type: Boolean, default: true }, active: { type: Boolean, default: true },
+})
 export const Complaint = create('Complaint', {
   reference: { type: String, unique: true }, customer: ref('User'), service: ref('Service'), serviceName: String,
   contact: { name: String, mobile: String }, address: { line: String, city: String, postalCode: String },
@@ -53,4 +59,16 @@ export const catalog = [
   ['repairs', 'Electrical repairs', 'Troubleshoot power issues, switches and outlets.'],
   ['lighting', 'Lighting installation', 'Indoor and outdoor lighting installation and upgrades.'],
   ['safety', 'Safety inspections', 'Identify electrical issues before they become bigger problems.'],
+]
+export const equipmentCatalog = [
+  ['ceiling-fans', 'Ceiling Fans', 'Cooling', 'Crompton / Havells / Orient', 2199, 'High-speed and energy-saving BLDC ceiling fans with wide air throw and quiet operation.', '/products/ceiling-fans.webp'],
+  ['pedestal-fans', 'Pedestal Fans', 'Cooling', 'Usha / Crompton / Bajaj', 2499, 'Adjustable-height oscillating pedestal fans with thermal overload protection.', '/products/pedestal-fans.webp'],
+  ['mixies', 'Mixies', 'Kitchen Appliances', 'Preethi / Butterfly / Prestige', 3299, 'Heavy-duty mixer grinders with stainless steel jars for daily grinding and blending.', '/products/mixies.webp'],
+  ['electric-cookers', 'Electric Cookers', 'Kitchen Appliances', 'Panasonic / Prestige / Bajaj', 2150, 'Automatic electric rice and multi-purpose cookers with keep-warm mode.', '/products/electric-cookers.webp'],
+  ['pressure-cookers', 'Pressure Cookers', 'Kitchen Appliances', 'Prestige / Hawkins', 1650, 'Induction-compatible stainless steel and hard-anodized pressure cookers in multiple sizes.', '/products/pressure-cookers.webp'],
+  ['gas-geysers', 'Gas Geysers', 'Water Heating', 'Racold / Bajaj / V-Guard', 4999, 'Instant LPG and PNG gas water heaters with auto-ignition and flame-failure safety.', '/products/gas-geysers.webp'],
+  ['electric-geysers', 'Electric Geysers', 'Water Heating', 'AO Smith / Racold / Havells', 6499, 'Storage and instant electric water heaters with glass-lined tanks and temperature control.', '/products/electric-geysers.webp'],
+  ['inverter-batteries', 'Inverter Batteries', 'Power Backup', 'Luminous / Exide / Amaron', 13500, 'Long-life tall tubular inverter batteries and home UPS systems for reliable backup.', '/products/inverter-batteries.webp'],
+  ['iron-boxes', 'Iron Boxes', 'Home Care', 'Philips / Bajaj / Morphy Richards', 899, 'Lightweight dry and steam electric irons with non-stick soleplates and thermostat control.', '/products/iron-boxes.webp'],
+  ['gas-stoves', 'Gas Stoves', 'Kitchen Appliances', 'Prestige / Sunflame / Butterfly', 3499, '2, 3, and 4-burner toughened glass and stainless steel gas stoves with brass burners.', '/products/gas-stoves.webp'],
 ]

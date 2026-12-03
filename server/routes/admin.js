@@ -1,14 +1,35 @@
 import { Router } from 'express'
+import multer from 'multer'
 import { z } from 'zod'
-import { Business, Complaint, RefreshToken, Review, Service, Technician, User } from '../models/index.js'
+import { Business, Complaint, Product, RefreshToken, Review, Service, Technician, User } from '../models/index.js'
 import { protect } from '../middleware/security.js'
-import { fail, id, paginate } from '../utils/http.js'
+import { normalizeImage } from '../services/complaints.js'
+import { fail, id, paginate, token } from '../utils/http.js'
 import { email, mobile, text } from '../validators/index.js'
 const techSchema = z.object({
   name: text(100), mobile, specialization: text(120), experience: z.number().int().min(0).max(80),
   availability: z.enum(['Available', 'Busy', 'Unavailable']), active: z.boolean(),
 })
 const serviceSchema = z.object({ name: text(100), description: text(500), active: z.boolean() })
+const productSchema = z.object({
+  name: text(100),
+  category: text(60).default('Home Care'),
+  brand: text(120, 0).default(''),
+  price: z.coerce.number().min(0).max(10000000).default(0),
+  description: text(500),
+  imageUrl: z.string().trim().max(300).refine(v => !v || v.startsWith('/products/'), 'Use an uploaded image or local product path.').optional().default(''),
+  inStock: z.boolean().default(true),
+  active: z.boolean().default(true),
+  removeImage: z.boolean().optional(),
+})
+const productUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1, fields: 1, fieldSize: 10000, parts: 3 } })
+function parseProductBody(req) {
+  let input = req.body
+  if (req.is('multipart/form-data')) {
+    try { input = JSON.parse(req.body.payload) } catch { fail(400, 'Product details could not be read.') }
+  }
+  return productSchema.parse(input)
+}
 const blankEmail = z.union([email, z.literal('')])
 const businessSchema = z.object({
   phone: z.union([mobile, z.literal('')]), email: blankEmail, address: text(350, 0), hours: text(150, 0),
@@ -66,6 +87,42 @@ export function adminRoutes(cfg) {
     Object.assign(service, data)
     await service.save()
     res.json(service)
+  })
+  router.get('/products', async (req, res) => res.json(await paginate(Product, {}, req.query)))
+  router.post('/products', productUpload.single('image'), async (req, res) => {
+    const data = parseProductBody(req)
+    const baseSlug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    if (!baseSlug) fail(422, 'Include a letter or digit in the product name.')
+    const slug = (await Product.exists({ slug: baseSlug })) ? `${baseSlug}-${token(3)}` : baseSlug
+    const image = req.file ? await normalizeImage(req.file.buffer, 1000) : undefined
+    const product = await Product.create({ ...data, slug, ...(image ? { image, hasImage: true, imageUrl: '' } : {}) })
+    const clean = product.toObject()
+    delete clean.image
+    res.status(201).json(clean)
+  })
+  router.patch('/products/:id', productUpload.single('image'), async (req, res) => {
+    const data = parseProductBody(req)
+    const product = await Product.findById(id(req.params.id))
+    if (!product) fail(404, 'Product not found.')
+    const { removeImage, ...fields } = data
+    Object.assign(product, fields)
+    if (req.file) {
+      product.image = await normalizeImage(req.file.buffer, 1000)
+      product.hasImage = true
+      product.imageUrl = ''
+    } else if (removeImage) {
+      product.image = undefined
+      product.hasImage = false
+    }
+    await product.save()
+    const clean = product.toObject()
+    delete clean.image
+    res.json(clean)
+  })
+  router.delete('/products/:id', async (req, res) => {
+    const deleted = await Product.findByIdAndDelete(id(req.params.id))
+    if (!deleted) fail(404, 'Product not found.')
+    res.sendStatus(204)
   })
   router.get('/reviews', async (req, res) => res.json(await paginate(Review, {}, req.query, cursor => cursor.populate('complaint', 'reference').populate('customer', 'name'))))
   router.patch('/reviews/:id', async (req, res) => {
