@@ -17,9 +17,15 @@ export function protect(cfg, ...roles) {
   }
 }
 export function csrf(cfg) {
+  const allowed = cfg.origins || [cfg.origin]
   return (req, _res, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
-    if (req.get('origin') !== cfg.origin || req.get('x-requested-with') !== 'LNEW') fail(403, 'Request origin could not be verified.')
+    const origin = req.get('origin')
+    const xrw = req.get('x-requested-with')
+    if (!allowed.includes(origin) || xrw !== 'LNEW') {
+      console.warn('CSRF rejected', { origin: origin || null, expected: allowed, hasXrw: xrw === 'LNEW' })
+      fail(403, 'Request origin could not be verified.')
+    }
     next()
   }
 }

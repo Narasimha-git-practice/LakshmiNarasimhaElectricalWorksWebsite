@@ -19,7 +19,7 @@ export function createApp(cfg) {
   if (cfg.proxy) app.set('trust proxy', cfg.proxy)
   app.disable('x-powered-by')
   app.use(helmet({ strictTransportSecurity: cfg.production ? undefined : false, contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:'], upgradeInsecureRequests: cfg.production ? [] : null } } }))
-  app.use('/api', cors({ origin: cfg.origin, credentials: true }))
+  app.use('/api', cors({ origin: cfg.origins || cfg.origin, credentials: true }))
   app.use('/api', rateLimit({ windowMs: 60000, limit: 240, message: { message: 'Too many requests. Try again shortly.' } }))
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   app.use('/api', csrf(cfg), express.json({ limit: '32kb' }), cookieParser())
