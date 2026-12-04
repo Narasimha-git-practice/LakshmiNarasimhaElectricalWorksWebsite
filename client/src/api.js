@@ -54,7 +54,8 @@ export function touchTabSession() {
   try { window.sessionStorage.setItem(TAB_SESSION_KEY, JSON.stringify({ ...session, lastActiveAt: now })) } catch {}
 }
 
-export const api = axios.create({ baseURL: '/api', withCredentials: true, headers: { 'X-Requested-With': 'LNEW', 'X-Tab-Session': '1' } })
+export const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '') + '/api'
+export const api = axios.create({ baseURL: apiBase, withCredentials: true, headers: { 'X-Requested-With': 'LNEW', 'X-Tab-Session': '1' } })
 api.interceptors.request.use(config => {
   const session = getTabSession()
   if (session?.accessToken) {

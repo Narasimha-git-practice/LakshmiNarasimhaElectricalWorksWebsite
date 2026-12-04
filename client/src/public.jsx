@@ -1,6 +1,7 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useState } from 'react'
 import { ArrowUpRight, CalendarCheck, CheckCircle2, CircleHelp, ClipboardList, HardHat, MapPin, Menu, ShieldCheck, ShoppingBag, Wrench, X, Zap } from 'lucide-react'
+import { apiBase } from './api'
 import { Action, Arrow, Brand, Empty, ReadState, useQuery, useSession } from './ui'
 const categories = [
   { slug: 'backup-ups-services', name: 'Backups & UPS Services', category: 'Power Backup', price: 350, description: 'Inverter and UPS installation, battery health checks, load wiring, and backup troubleshooting.', imageUrl: '/services/backup-ups-services.webp' },
@@ -10,7 +11,7 @@ const categories = [
 ]
 const nav = [['/', 'Home'], ['/about', 'About Us'], ['/services', 'Services'], ['/sales', 'Sales'], ['/contact', 'Contact']]
 export function catalogImage(kind, item) {
-  if (item.hasImage) return `/api/${kind}/${item._id}/image?v=${encodeURIComponent(item.updatedAt || '')}`
+  if (item.hasImage) return `${apiBase}/${kind}/${item._id}/image?v=${encodeURIComponent(item.updatedAt || '')}`
   return item.imageUrl || ''
 }
 export const productImage = item => catalogImage('products', item)

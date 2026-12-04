@@ -36,6 +36,7 @@ export function createApp(cfg) {
   const serveImage = (Model) => async (req, res) => {
     const record = await Model.findById(id(req.params.id)).select('image')
     if (!record?.image) fail(404, 'Image not found.')
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin')
     res.set('Cache-Control', 'public, max-age=300')
     res.type('jpeg').send(record.image)
   }
