@@ -33,7 +33,7 @@ export async function issueSession(res, user, cfg, { tabMode = false } = {}) {
   return profile
 }
 export function resetSender(cfg) {
-  const transport = cfg.smtp ? nodemailer.createTransport(cfg.smtp) : null
+  const transport = cfg.smtp && cfg.from ? nodemailer.createTransport(cfg.smtp) : null
   return async (recipient, value) => {
     const url = new URL('/reset-password', cfg.origin)
     url.hash = value
